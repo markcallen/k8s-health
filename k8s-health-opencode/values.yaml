@@ -1,0 +1,39 @@
+namespace:
+  create: true
+  name: k8s-health
+
+image:
+  repository: your-registry/k8s-opencode-health
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+schedule: "0 * * * *" # hourly
+
+opencode:
+  agent: k8s-health
+  model: openai/gpt-5.2
+
+openai:
+  existingSecretName: ""     # e.g. openai-api
+  existingSecretKey: "OPENAI_API_KEY"
+  createSecret: false
+  apiKey: ""
+
+rbac:
+  create: true
+  allowPodLogs: true
+
+serviceAccount:
+  create: true
+  name: k8s-health-ro
+
+cronjob:
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  backoffLimit: 1
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

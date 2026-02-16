@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "k8s-health-opencode.fullname" . }}
+  namespace: {{ include "k8s-health-opencode.namespace" . }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: {{ .Values.cronjob.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.cronjob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cronjob.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.cronjob.backoffLimit }}
+      template:
+        spec:
+          serviceAccountName: {{ .Values.serviceAccount.name }}
+          restartPolicy: Never
+          containers:
+            - name: health-scan
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              env:
+                - name: AGENT
+                  value: {{ .Values.opencode.agent | quote }}
+                - name: MODEL
+                  value: {{ .Values.opencode.model | quote }}
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{
+                        ternary
+                          (printf "%s-openai" (include "k8s-health-opencode.fullname" .))
+                          .Values.openai.existingSecretName
+                          .Values.openai.createSecret
+                      }}
+                      key: {{ .Values.openai.existingSecretKey | quote }}
+              command: ["/bin/sh", "-lc"]
+              args:
+                - |
+                  set -euo pipefail
+                  ./scripts/run-k8s-health.sh "Run the full Kubernetes health sweep now. Return ONLY the final consolidated JSON."
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+          nodeSelector:
+            {{- toYaml .Values.nodeSelector | nindent 12 }}
+          tolerations:
+            {{- toYaml .Values.tolerations | nindent 12 }}
+          affinity:
+            {{- toYaml .Values.affinity | nindent 12 }}
